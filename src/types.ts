@@ -1,72 +1,86 @@
-import type {
-  State,
-  GetState,
-  SetState,
-  StoreApi,
-  StateCreator,
-  UseBoundStore,
-  EqualityChecker,
-} from 'zustand'
-import type {
-  PersistOptions,
-  StoreApiWithPersist,
-  StoreApiWithSubscribeWithSelector,
-} from 'zustand/middleware'
+import type { PersistOptions } from 'zustand/middleware'
+import type { StateCreator, StoreMutatorIdentifier } from 'zustand'
 
-export interface StoreType<StoreDataType> extends State {
+// Custom types for compatibility
+export type EqualityChecker<T> = (a: T, b: T) => boolean
+
+export interface StoreType<StoreDataType> {
   name: string
   data: StoreDataType
   reset: () => void
   update: (producer: (data: StoreDataType) => void) => void
 }
 
-export type CreateStoreType<StoreDataType> = UseBoundStore<
-  StoreType<StoreDataType>
-> & {
-  persist?: StoreApiWithPersist<StoreType<StoreDataType>>['persist']
-  subscribeWithSelector?: StoreApiWithSubscribeWithSelector<
-    StoreType<StoreDataType>
-  >['subscribe']
+export type CreateStoreType<StoreDataType> = {
+  (): StoreType<StoreDataType>
+  <U>(selector: (data: StoreDataType) => U, equalityFn?: EqualityChecker<U>): U
+  getState: () => StoreType<StoreDataType>
+  setState: (
+    partial:
+      | StoreType<StoreDataType>
+      | Partial<StoreType<StoreDataType>>
+      | ((
+          state: StoreType<StoreDataType>
+        ) => StoreType<StoreDataType> | Partial<StoreType<StoreDataType>>),
+    replace?: boolean | undefined
+  ) => void
+  subscribe: (
+    listener: (
+      state: StoreType<StoreDataType>,
+      prevState: StoreType<StoreDataType>
+    ) => void
+  ) => () => void
+  persist?: {
+    setOptions: (
+      options: Partial<PersistOptions<StoreType<StoreDataType>>>
+    ) => void
+    clearStorage: () => void
+    rehydrate: () => Promise<void> | void
+    hasHydrated: () => boolean
+    onHydrate: (fn: (state: StoreType<StoreDataType>) => void) => () => void
+    onFinishHydration: (
+      fn: (state: StoreType<StoreDataType>) => void
+    ) => () => void
+  }
+  subscribeWithSelector?: {
+    (
+      listener: (
+        selectedState: StoreType<StoreDataType>,
+        previousSelectedState: StoreType<StoreDataType>
+      ) => void
+    ): () => void
+    <U>(
+      selector: (state: StoreType<StoreDataType>) => U,
+      listener: (selectedState: U, previousSelectedState: U) => void,
+      options?: {
+        equalityFn?: (a: U, b: U) => boolean
+        fireImmediately?: boolean
+      }
+    ): () => void
+  }
 }
 
 export type CreateStoreConfigType<
   StoreDataType,
-  StoreApiType extends StoreApi<StoreType<StoreDataType>> = StoreApi<
-    StoreType<StoreDataType>
-  >
-> = StateCreator<
-  StoreType<StoreDataType>,
-  SetState<StoreType<StoreDataType>>,
-  GetState<StoreType<StoreDataType>>,
-  StoreApiType
->
+  Mis extends [StoreMutatorIdentifier, unknown][] = [],
+  Mos extends [StoreMutatorIdentifier, unknown][] = []
+> = StateCreator<StoreType<StoreDataType>, Mis, Mos>
 
 export interface CreateStoreOptionsType<StoreDataType> {
   log?: boolean
   subscribe?: boolean
-  persist?: Omit<
-    PersistOptions<StoreType<StoreDataType>>,
-    'name' | 'blacklist' | 'whitelist'
-  > & {
+  persist?: Omit<PersistOptions<StoreType<StoreDataType>>, 'name'> & {
     name?: string
-    getStorage: Exclude<
-      PersistOptions<StoreType<StoreDataType>>['getStorage'],
-      undefined
-    >
+    storage: PersistOptions<StoreType<StoreDataType>>['storage']
   }
   customMiddlewares?: ZfyMiddlewareType<StoreDataType>[]
 }
 
-export type ZfyMiddlewareType<
-  StoreDataType,
-  StoreApiType extends StoreApi<StoreType<StoreDataType>> = StoreApi<
-    StoreType<StoreDataType>
-  >
-> = (
+export type ZfyMiddlewareType<StoreDataType> = (
   storeName: string,
   config: CreateStoreConfigType<StoreDataType>,
   options?: CreateStoreOptionsType<StoreDataType>
-) => CreateStoreConfigType<StoreDataType, StoreApiType>
+) => CreateStoreConfigType<StoreDataType>
 
 export type InitStoresResetOptionsType<StoreDataType> = {
   omit?: Array<keyof StoreDataType>

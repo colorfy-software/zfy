@@ -1,6 +1,6 @@
-import type { CreateStoreType, CreateStoreOptionsType } from '../types'
-
 import invariant from './invariant'
+
+import type { CreateStoreType, CreateStoreOptionsType } from '../types'
 
 export function validateInitStores(stores: CreateStoreType<any>[]) {
   invariant(
@@ -75,7 +75,7 @@ export function validateOptionsForPersistence<StoreDataType>(
   invariant(
     !options ||
       (typeof options === 'object' && options.persist === undefined) ||
-      typeof options?.persist?.getStorage === 'function',
-    `You need to provide the getStorage() function to ${storeName}'s createStore() options.persist.`
+      typeof options?.persist?.storage !== 'undefined',
+    `You need to provide the storage to ${storeName}'s createStore() options.persist.`
   )
 }

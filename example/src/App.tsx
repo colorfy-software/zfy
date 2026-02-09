@@ -1,37 +1,57 @@
-import React from 'react'
-import { PersistGate } from '@colorfy-software/zfy'
-import { StyleSheet, SafeAreaView, Text } from 'react-native'
+import { useEffect } from 'react'
+import { PersistGate } from '@iremlopsum/zfy'
 
-import app from './stores/app-store'
-import user from './stores/user-store'
+import { Hero } from './layout/Hero'
+import { Footer } from './layout/Footer'
+import { Features } from './layout/Features'
+import { StateDemo } from './layout/StateDemo'
+import { LoadingScreen } from './layout/LoadingScreen'
 
-import Info from './Info'
+import themeStore from './stores/theme-store'
+import preferencesStore from './stores/preferences-store'
 
-const Loader = () => {
-  console.debug('💬 Loading...')
-  return (
-    <SafeAreaView style={styles.container}>
-      <Text style={styles.text}>Loading...</Text>
-    </SafeAreaView>
-  )
-}
+const updatePreferences = preferencesStore.getState().update
 
 export default function App() {
+  const theme = themeStore((data) => data.theme)
+
+  useEffect(() => {
+    // Apply or remove the 'dark' class on the root element
+    if (theme === 'dark') {
+      document.documentElement.classList.add('dark')
+    } else {
+      document.documentElement.classList.remove('dark')
+    }
+  }, [theme])
+
+  useEffect(() => {
+    // Increment visit count on mount
+    // Wait for store to be hydrated before incrementing
+    const timer = setTimeout(() => {
+      updatePreferences((state) => {
+        state.visitCount++
+      })
+    }, 100)
+
+    return () => clearTimeout(timer)
+  }, [])
+
   return (
-    <PersistGate stores={[app, user]} loader={<Loader />}>
-      <Info />
+    <PersistGate stores={[preferencesStore]} loader={<LoadingScreen />}>
+      <div
+        className={`min-h-screen transition-colors duration-300 ${
+          theme === 'dark'
+            ? 'bg-zinc-950 text-zinc-100'
+            : 'bg-zinc-50 text-zinc-900'
+        }`}
+      >
+        <div className="max-w-6xl mx-auto px-6 py-12">
+          <Hero theme={theme} />
+          <Features theme={theme} />
+          <StateDemo theme={theme} />
+          <Footer theme={theme} />
+        </div>
+      </div>
     </PersistGate>
   )
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  text: {
-    fontSize: 69,
-    fontWeight: 'bold',
-  },
-})

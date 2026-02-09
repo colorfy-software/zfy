@@ -1,5 +1,8 @@
-import create from 'zustand'
-import produce from 'immer'
+import { produce } from 'immer'
+import { create } from 'zustand'
+
+import { validateCreateStore } from '../internals/validations'
+import createMiddlewares from '../internals/middlewares/create-middlewares'
 
 import type {
   StoreType,
@@ -7,9 +10,6 @@ import type {
   CreateStoreConfigType,
   CreateStoreOptionsType,
 } from '../types'
-
-import { validateCreateStore } from '../internals/validations'
-import createMiddlewares from '../internals/middlewares/create-middlewares'
 
 /**
  * Function that creates and returns a zustand store.
@@ -33,11 +33,11 @@ export default function <StoreDataType>(
     s: CreateStoreConfigType<StoreDataType>
   ) => CreateStoreConfigType<StoreDataType>
 
-  return create<StoreType<StoreDataType>>(
-    applyMiddlewares(storeName, (set) => ({
+  const zustandStore = create<StoreType<StoreDataType>>(
+    applyMiddlewares(storeName, (set: any) => ({
       data,
       name: storeName,
-      update: (producer): void =>
+      update: (producer: (data: StoreDataType) => void): void =>
         set(
           produce((currentStore: StoreType<StoreDataType>) => {
             producer(currentStore.data)
@@ -46,4 +46,40 @@ export default function <StoreDataType>(
       reset: (): void => set({ data }),
     }))
   )
+
+  // Create a wrapper hook that transforms the selector to receive data directly
+  const wrappedHook = ((selector?: any, equalityFn?: any) => {
+    if (selector === undefined) {
+      return zustandStore()
+    }
+    // Transform the selector to access the data property
+    if (equalityFn !== undefined) {
+      return (zustandStore as any)(
+        (state: StoreType<StoreDataType>) => selector(state.data),
+        equalityFn
+      )
+    }
+    return (zustandStore as any)((state: StoreType<StoreDataType>) =>
+      selector(state.data)
+    )
+  }) as CreateStoreType<StoreDataType>
+
+  // Copy over all the Zustand store methods and properties
+  wrappedHook.getState = zustandStore.getState
+  wrappedHook.setState = zustandStore.setState as any
+  wrappedHook.subscribe = zustandStore.subscribe
+
+  // Copy persist methods if they exist
+  if ((zustandStore as any).persist) {
+    wrappedHook.persist = (zustandStore as any).persist
+  }
+
+  // Copy subscribeWithSelector methods if they exist
+  if ((zustandStore as any).subscribeWithSelector) {
+    wrappedHook.subscribeWithSelector = (
+      zustandStore as any
+    ).subscribeWithSelector
+  }
+
+  return wrappedHook
 }

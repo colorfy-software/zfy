@@ -1,34 +1,18 @@
-import { MMKV } from 'react-native-mmkv'
-import { createStore } from '@colorfy-software/zfy'
+import { createStore } from '@iremlopsum/zfy'
 
-import type { StoresDataType } from '../types'
+interface UserState {
+  name: string
+  age: number
+}
 
-export const initialState = {} as StoresDataType['user']
+// Initial user data
+const initialUserData: UserState = {
+  name: 'Alice',
+  age: 25,
+}
 
-export const storage = new MMKV({ id: 'user' })
+// Create the user store with the library
+const userStore = createStore<UserState>('user', initialUserData)
 
-const userStore = createStore<StoresDataType['user']>('user', initialState, {
-  log: true,
-  persist: {
-    name: 'user',
-    onRehydrateStorage: () => {
-      console.debug('💧 User rehydration started')
-      return (state, error) => {
-        if (error) {
-          console.debug('❌ User rehydration error', error)
-        } else {
-          console.debug(
-            `💧 User rehydration done:  ${JSON.stringify(state?.data, null, 2)}`
-          )
-        }
-      }
-    },
-    getStorage: () => ({
-      getItem: (name) => storage.getString(name) ?? null,
-      setItem: (name, value) => storage.set(name, value),
-      removeItem: (name) => storage.delete(name),
-    }),
-  },
-})
-
+// Default export the store instance
 export default userStore
